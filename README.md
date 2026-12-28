@@ -10,7 +10,7 @@ Manage existing tmux sessions on a Linux host from your browser. Switch between 
 - Create sessions in approved directories and optionally delete sessions after confirmation.
 - Drop files onto the terminal to paste their paths without pressing Enter. Drop them onto the sidebar to save them for later.
 - Preview files and copy their paths from File History. The list is stored in the current browser. Files expire after about 24 hours and can be up to 10 MiB each.
-- Supported formats: PNG, JPEG, WebP, GIF, PDF, and UTF-8 Markdown, TXT, CSV, TSV, LOG, JSON, and YAML. Text previews show source rather than rendering markup. PDFs use the browser's PDF viewer, with an option to open them in a new tab.
+- Supported formats: PNG, JPEG, WebP, GIF, PDF, HTML, and UTF-8 Markdown, TXT, CSV, TSV, LOG, JSON, and YAML. Text previews show source. PDFs use the browser's PDF viewer. HTML previews allow inline styles and embedded images but not scripts, forms, or external assets. Every supported format can also open in a new tab.
 
 ## Quick start
 
@@ -40,6 +40,24 @@ The defaults bind to loopback. For LAN or VPN access, set `BROWSER_BIND_IP` and 
 | `allowSessionDeletion` | Enables session deletion in both the sidebar and API. Off in the sample settings. |
 
 The picker reads the configured directory list, not the host filesystem. Use paths that exist on the host and restart the browser service after changing settings. Only supported, temporary Scratchpad files are available through the authenticated preview endpoint; it does not serve arbitrary host files.
+
+## Interface language
+
+The interface uses the first supported browser language (English or German) and falls back to English. Use the globe button to switch languages. Your choice is saved in this browser and does not reconnect the terminal. Terminal and program output is not translated.
+
+## Open file paths from the terminal
+
+Click a Scratchpad path printed inside the browser terminal to preview the file, or Ctrl-click or Cmd-click to open it in a new tab. File History provides the same preview and new-tab action for browser uploads.
+
+To make an existing host file viewable, explicitly copy it to the Scratchpad from the host shell:
+
+```sh
+sh /path/to/tmux-browser/preview-file.sh /path/to/report.html
+```
+
+Click the Scratchpad path printed by the helper. The copy expires like an upload and is accessible to anyone signed into this instance who knows its path. The original is not served or modified. Use this helper only for files you intend to share. It expects the default Scratchpad mount and is intended for the trusted host operator. For a live HTML website with JavaScript or separate assets, serve the site independently instead.
+
+For coding agents, the [`tmux-browser-preview` skill](.agents/skills/tmux-browser-preview/SKILL.md) documents how to share a preview from the host shell. Keep it in the project or copy its folder to your personal agent skills directory for use from other workspaces.
 
 ## Operations
 

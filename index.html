@@ -8,27 +8,43 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <aside aria-label="tmux sessions">
-    <h1>tmux <span>Browser</span></h1>
-    <div class="host" id="host"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">›_</span> <span>tmux <span class="muted">Browser</span></span></div>
+    <div class="top-actions">
+      <button type="button" id="toggle-sessions" aria-controls="sessions" aria-expanded="false">Sessions</button>
+      <button type="button" id="toggle-files" aria-controls="scratchpad" aria-expanded="true">Files</button>
+      <button type="button" id="language" aria-label="Language" lang="en"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span id="language-code">EN</span></button>
+    </div>
+  </header>
+  <aside id="sessions" aria-labelledby="sessions-title">
+    <div class="host"><span class="host-icon" aria-hidden="true">▣</span><div><strong id="host"></strong><small>LAN / VPN workspace</small></div></div>
+    <div class="section-heading"><h2 id="sessions-title">Sessions</h2><span id="session-count" class="badge" hidden></span></div>
     <p id="status" role="status">Loading sessions…</p>
-    <button id="create-session" type="button">New session</button>
-    <p id="session-status" role="status" hidden></p>
-    <section class="scratchpad" aria-label="Scratchpad">
-      <h2>File History</h2>
-      <button id="choose-file" type="button">Upload file</button>
-      <input id="upload-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.csv,.tsv,.log,.json,.yaml,.yml" multiple hidden>
-      <p id="upload-status" role="status">Drop here to save. Drop into the terminal to paste the path.</p>
-      <div id="upload-results"></div>
-      <p id="empty-history">No files yet</p>
-    </section>
     <nav id="windows" aria-label="Sessions and windows"></nav>
+    <button id="create-session" type="button"><span aria-hidden="true">＋</span> <span>New session</span></button>
+    <p id="session-status" role="status" hidden></p>
   </aside>
   <main>
-    <header><strong id="selection">No window open</strong><button id="reconnect" hidden>Reconnect</button></header>
-    <div id="placeholder">Select a window in the sidebar.</div>
-    <iframe id="terminal" title="tmux terminal" hidden></iframe>
+    <p class="breadcrumb"><span>Workspace</span> / <span class="accent">tmux</span></p>
+    <div class="terminal-heading"><h1 id="selection">No window open</h1><span id="window-description" class="muted" hidden></span></div>
+    <div class="terminal-panel">
+      <header class="terminal-bar"><span aria-hidden="true" class="accent">›_</span><strong>Terminal</strong><button id="reconnect" type="button" hidden>Reconnect</button></header>
+      <div id="placeholder">Select a window in the sidebar.</div>
+      <iframe id="terminal" title="tmux terminal" hidden></iframe>
+    </div>
   </main>
+  <aside class="scratchpad" id="scratchpad" aria-labelledby="scratchpad-title">
+      <div class="section-heading"><h2 id="scratchpad-title">Scratchpad</h2><span class="badge">24 h</span></div>
+      <p class="scratchpad-intro">Temporary files for your sessions.</p>
+      <div class="upload-zone">
+        <button id="choose-file" type="button">Upload file</button>
+        <input id="upload-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.html,.htm,.md,.txt,.csv,.tsv,.log,.json,.yaml,.yml" multiple hidden>
+        <p id="upload-status" role="status">Drop here to save. Drop into the terminal to paste the path.</p>
+      </div>
+      <h3>File History</h3>
+      <div id="upload-results"></div>
+      <p id="empty-history">No files yet</p>
+  </aside>
   <dialog id="session-dialog" aria-labelledby="session-title">
     <form id="session-form">
       <h2 id="session-title">New session</h2>
@@ -55,8 +71,8 @@
     <p id="preview-loading" role="status" hidden>Loading preview…</p>
     <img id="preview-image" alt="" hidden>
     <pre id="preview-text" tabindex="0" hidden></pre>
-    <iframe id="preview-pdf" title="PDF preview" hidden></iframe>
-    <a id="preview-pdf-link" target="_blank" rel="noopener noreferrer" hidden>Open PDF in a new tab</a>
+    <iframe id="preview-frame" title="Document preview" hidden></iframe>
+    <a id="preview-tab-link" target="_blank" rel="noopener noreferrer" hidden>Open in a new tab</a>
     <div class="dialog-actions"><button type="button" data-close>Close</button></div>
   </dialog>
   <div id="drop-overlay" aria-hidden="true" hidden>Drop files here</div>

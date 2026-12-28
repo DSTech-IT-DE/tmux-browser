@@ -27,7 +27,7 @@ SESSION_NAME = re.compile(r'[\w-][\w -]{0,63}', re.ASCII)
 SESSION_LOCK = '/tmp/tmux-browser-session.lock'
 IMAGE_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', 'gif': 'image/gif'}
 TEXT_EXTENSIONS = ('md', 'txt', 'csv', 'tsv', 'log', 'json', 'yaml', 'yml')
-FILE_TYPES = {**IMAGE_TYPES, 'pdf': 'application/pdf',
+FILE_TYPES = {**IMAGE_TYPES, 'pdf': 'application/pdf', 'html': 'text/html; charset=utf-8',
               **dict.fromkeys(TEXT_EXTENSIONS, 'text/plain; charset=utf-8')}
 UPLOAD_NAME = re.compile(r'[0-9a-f]{32}\.(' + '|'.join(FILE_TYPES) + ')')
 
@@ -95,7 +95,7 @@ def valid_file(data, extension):
         return image_extension(data) == extension
     if extension == 'pdf':
         return re.match(rb'%PDF-[12]\.[0-9][\r\n]', data) is not None and data.rstrip().endswith(b'%%EOF')
-    if extension in TEXT_EXTENSIONS:
+    if extension in TEXT_EXTENSIONS or extension == 'html':
         try:
             text = data.decode('utf-8')
         except UnicodeDecodeError:
@@ -330,7 +330,12 @@ class SidebarAPI(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Disposition', f'inline; filename="{name}"')
-        self.send_header('Content-Security-Policy', "default-src 'none'" + ('' if extension == 'pdf' else '; sandbox'))
+        policy = "default-src 'none'"
+        if extension != 'pdf':
+            policy += '; sandbox'
+        if extension == 'html':
+            policy += "; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+        self.send_header('Content-Security-Policy', policy)
         self.end_headers()
         if self.command != 'HEAD':
             self.wfile.write(data)

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tmux Browser · Workspace design preview</title>
+<style>
+  :root{color-scheme:dark;--base:#101216;--surface:#171a20;--rule:#2a2f38;--text:#eff2f6;--muted:#a0aaba;--mint:#a6eee0;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font:15px/1.5 system-ui,sans-serif}
+  *{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--text)}
+  svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  a{color:var(--mint);text-underline-offset:3px}a:hover{color:white}
+  .workspace{display:grid;grid-template-columns:244px minmax(0,1fr) 294px;min-height:100dvh;grid-template-rows:68px minmax(0,1fr) auto}
+  .control{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%)}
+  .bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 24px;border-bottom:1px solid var(--rule);background:var(--surface)}
+  .brand,.bar-actions,.frame-title,.section-title,.status,.session,.file,.file-detail-label{display:flex;align-items:center;gap:10px}
+  .brand{font-size:17px;font-weight:700;letter-spacing:-.035em;white-space:nowrap}.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--mint);color:#112a26}.brand span span{color:var(--muted);font-weight:500}
+  .demo,.count{border:1px solid #3c424c;border-radius:7px;padding:3px 8px;color:var(--muted);font:11px var(--mono);white-space:nowrap}
+  .toggle,.quiet-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;border:1px solid #3b414c;border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--text);font-size:13px;text-decoration:none;background:#20242c}
+  .toggle:hover,.quiet-button:hover{background:#2b323c;color:var(--text)}
+  #show-files:focus-visible ~ .bar .toggle,#codex:focus-visible ~ aside [for=codex],#shell:focus-visible ~ aside [for=shell],#logs:focus-visible ~ aside [for=logs],summary:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+  #show-files:not(:checked) ~ .files{display:none} .workspace:has(#show-files:not(:checked)){grid-template-columns:244px minmax(0,1fr)}
+  .sidebar,.files{min-width:0;background:var(--surface);padding:20px 14px}.sidebar{border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:22px}.files{border-left:1px solid var(--rule)}
+  .host{display:flex;align-items:center;gap:10px;padding:10px;background:#1d2129;border:1px solid var(--rule);border-radius:10px}.host svg{color:var(--mint);margin-left:2px}.host strong,.host small,.session strong,.session small,.file strong,.file small{display:block}.host small,.session small,.file small{color:var(--muted);font-size:12px}
+  .section-title{justify-content:space-between;margin:0 5px 11px}.section-title h2{margin:0;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.13em}
+  .session{position:relative;min-height:58px;padding:8px 10px;border:1px solid transparent;border-radius:8px;cursor:pointer}.session:hover{background:#222831}.session svg{width:16px;color:var(--muted)}.session strong,.file strong{font-size:13px}.session .dot{margin-left:auto}
+  #codex:checked ~ aside [for=codex],#shell:checked ~ aside [for=shell],#logs:checked ~ aside [for=logs]{border-color:#3b5b59;background:#213331}#codex:checked ~ aside [for=codex] svg,#shell:checked ~ aside [for=shell] svg,#logs:checked ~ aside [for=logs] svg{color:var(--mint)}
+  .dot{width:7px;height:7px;flex:none;border-radius:50%;background:#8f9aab}.dot.live{background:#88d9c5}
+  .new{margin-top:12px}.new summary,.file summary{list-style:none;cursor:pointer}.new summary::-webkit-details-marker,.file summary::-webkit-details-marker{display:none}.new summary{width:100%;justify-content:flex-start}.new p{font-size:12px;color:var(--muted);margin:8px 4px 0}
+  main{min-width:0;display:flex;flex-direction:column;padding:24px clamp(16px,2.2vw,34px);gap:18px}
+  .breadcrumb{margin:0;color:var(--muted);font:12px var(--mono)}.breadcrumb span{color:var(--mint)}
+  .heading{display:flex;align-items:end;justify-content:space-between;gap:10px}.heading h1{margin:6px 0 0;font-size:clamp(24px,3vw,34px);line-height:1.14;letter-spacing:-.047em}.heading p:last-child{margin:7px 0 0;color:var(--muted);font-size:13px}.status{width:max-content;white-space:nowrap;font-size:12px;color:var(--mint);padding:5px 9px;border:1px solid #395550;border-radius:7px;background:#1b2c2b}
+  .view{display:none;flex:1;min-width:0;flex-direction:column;gap:18px}#codex:checked ~ main .codex,#shell:checked ~ main .shell,#logs:checked ~ main .logs{display:flex}
+  .terminal{display:flex;flex:1;min-width:0;min-height:350px;flex-direction:column;border:1px solid var(--rule);border-radius:12px;background:#0c0e11;overflow:hidden}.frame-title{min-height:43px;padding:0 14px;border-bottom:1px solid var(--rule);background:#191d23;font:12px var(--mono);color:#cad2df}.frame-title svg{width:15px;color:var(--mint)}.frame-title small{margin-left:auto;color:var(--muted);font:11px var(--mono)}
+  .output{margin:0;padding:clamp(14px,2vw,26px);white-space:pre-wrap;overflow-wrap:anywhere;font:clamp(12px,1.15vw,14px)/1.85 var(--mono);color:#dce4ef}.output .prompt{color:var(--mint)}.output .muted{color:#a0aaba}.cursor{display:inline-block;width:.57em;height:1em;vertical-align:-.15em;background:var(--mint)}
+  .files .section-title{margin:0 2px 6px}.files h2{font-size:16px;letter-spacing:-.025em;text-transform:none;color:var(--text)}.files .intro{margin:0 2px 17px;color:var(--muted);font-size:13px}
+  .drop{display:grid;justify-items:center;gap:4px;margin-bottom:24px;padding:16px 8px;text-align:center;border:1px dashed #52645f;border-radius:10px;background:#1a2425;color:var(--mint)}.drop strong{font-size:13px}.drop small{font-size:11px;color:#b3c2c4}
+  .recent{margin:0 2px 8px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.file{display:block;border:1px solid var(--rule);border-radius:9px;background:#1c2027;margin-top:7px}.file summary{padding:9px 8px}.file-detail-label{min-width:0}.file-name{flex:1;min-width:0;overflow-wrap:anywhere}.file-type{border-radius:6px;min-width:42px;text-align:center;padding:5px 3px;background:#2a3442;color:#c9ddfb;font:10px var(--mono)}.file:first-of-type .file-type{background:#243d37;color:var(--mint)}.chevron{color:var(--muted)}.file[open] .chevron{transform:rotate(90deg)}
+  .sample{padding:12px;margin:0 8px 8px;background:#101418;border:1px solid var(--rule);border-radius:6px;color:#cbd5df;font-size:12px;overflow-wrap:anywhere}.sample strong{margin-bottom:4px}.sample p{margin:0}.sample a{display:inline-block;margin-top:7px}.file:target{outline:2px solid var(--mint);outline-offset:2px}
+  footer{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;padding:7px 24px;border-top:1px solid var(--rule);color:var(--muted);font:11px/1.5 var(--mono)}
+  @media(max-width:1000px){.workspace{grid-template-columns:195px minmax(0,1fr);grid-template-rows:60px minmax(0,1fr) auto auto}.workspace:has(#show-files:not(:checked)){grid-template-columns:195px minmax(0,1fr)}.files{grid-column:2;border-top:1px solid var(--rule);border-left:0}.sidebar{grid-row:2/4}main{min-height:460px}}
+  @media(max-width:620px){.workspace,.workspace:has(#show-files:not(:checked)){grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.bar{padding:9px 12px;min-height:57px}.brand{font-size:15px}.bar-actions{gap:5px}.demo{padding:3px 5px}.sidebar,.files{grid-row:auto;grid-column:1;border:none;border-bottom:1px solid var(--rule);padding:12px}.sidebar{gap:0}.host{display:none}.sidebar nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.session{min-height:44px;padding:5px;gap:5px}.session svg,.session small,.session .dot{display:none}.session strong{overflow-wrap:anywhere}.new{margin-top:6px}.new summary{width:auto}main{padding:15px 12px;min-height:420px}.terminal{min-height:300px}footer{padding:8px 12px;flex-wrap:wrap}}
+  @media(prefers-reduced-motion:no-preference){.session,.toggle,.quiet-button{transition:background-color 120ms ease-out}}
+</style>
+</head>
+<body>
+<div class="workspace">
+  <input class="control" type="checkbox" id="show-files" checked>
+  <input class="control" type="radio" name="session" id="codex" checked>
+  <input class="control" type="radio" name="session" id="shell">
+  <input class="control" type="radio" name="session" id="logs">
+  <header class="bar">
+    <div class="brand"><span class="brand-mark"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></svg></span><span>tmux <span>Browser</span></span></div>
+    <div class="bar-actions"><span class="demo">Design preview</span><label class="toggle" for="show-files"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg>Files</label></div>
+  </header>
+  <aside class="sidebar" aria-labelledby="sessions-title">
+    <div class="host"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg><div><strong>ubu-dev1</strong><small>LAN / VPN workspace</small></div></div>
+    <section>
+      <div class="section-title"><h2 id="sessions-title">Sessions</h2><span class="count">03</span></div>
+      <nav aria-label="Sample sessions">
+        <label class="session" for="codex"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></svg><span><strong>Codex · tmux-browser</strong><small>1 window · ui-preview</small></span><span class="dot live" aria-hidden="true"></span></label>
+        <label class="session" for="shell"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></svg><span><strong>Dev shell</strong><small>1 window · bash</small></span><span class="dot" aria-hidden="true"></span></label>
+        <label class="session" for="logs"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></svg><span><strong>Build logs</strong><small>1 window · output</small></span><span class="dot" aria-hidden="true"></span></label>
+      </nav>
+      <details class="new"><summary class="quiet-button"><span aria-hidden="true">＋</span> New session</summary><p>The live app would ask for a session name and starting directory here.</p></details>
+    </section>
+  </aside>
+  <main aria-label="Terminal preview">
+    <section class="view codex">
+      <div class="heading"><div><p class="breadcrumb">SESSIONS / <span>CODEX</span></p><h1>tmux-browser</h1><p>Window 01 · ui-preview</p></div><span class="status"><span class="dot live" aria-hidden="true"></span>Sample session</span></div>
+      <div class="terminal"><div class="frame-title"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m9 0h5"/></svg>ui-preview <small>read-only demo</small></div><pre class="output"><span class="prompt">dev@ubu-dev1</span> <span class="muted">~/tmux-browser</span> $ codex
+
+<strong>› Refine the browser workspace.</strong>
+
+• Keep sessions one click away.
+• Let the terminal fill the available space.
+• Open files without losing your place.
+
+<span class="muted">Preview ready:</span> <a href="#sample-file">ui-preview.html</a>
+
+<span class="prompt">›</span> <span class="cursor" aria-hidden="true"></span></pre></div>
+    </section>
+    <section class="view shell">
+      <div class="heading"><div><p class="breadcrumb">SESSIONS / <span>DEV SHELL</span></p><h1>Dev shell</h1><p>Window 01 · bash</p></div><span class="status">Sample session</span></div>
+      <div class="terminal"><div class="frame-title">bash <small>read-only demo</small></div><pre class="output"><span class="prompt">dev@ubu-dev1</span> $ pwd
+/opt/DEV
+
+<span class="prompt">dev@ubu-dev1</span> $ <span class="cursor" aria-hidden="true"></span></pre></div>
+    </section>
+    <section class="view logs">
+      <div class="heading"><div><p class="breadcrumb">SESSIONS / <span>BUILD LOGS</span></p><h1>Build logs</h1><p>Window 01 · output</p></div><span class="status">Sample session</span></div>
+      <div class="terminal"><div class="frame-title">output <small>read-only demo</small></div><pre class="output"><span class="muted">14:21:04</span> Preparing preview
+<span class="muted">14:21:06</span> Checking assets
+<span class="prompt">14:21:07</span> Preview ready</pre></div>
+    </section>
+  </main>
+  <aside class="files" aria-labelledby="files-title">
+    <div class="section-title"><h2 id="files-title">Scratchpad</h2><span class="count">24 h</span></div>
+    <p class="intro">Temporary files for your sessions.</p>
+    <div class="drop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><strong>Drop files to save</strong><small>Drop into the terminal to insert a path.</small><small>Illustration only</small></div>
+    <p class="recent">File history</p>
+    <details class="file" id="sample-file" open><summary><span class="file-detail-label"><span class="file-type">HTML</span><span class="file-name"><strong>ui-preview.html</strong><small>Just now · 18 KB</small></span><span class="chevron" aria-hidden="true">›</span></span></summary><div class="sample" id="sample-preview"><strong>Workspace preview</strong><p>HTML, PDF and images can be previewed without leaving the terminal.</p><a href="#sample-preview" target="_blank" rel="noopener">Open example in new tab ↗</a></div></details>
+    <details class="file"><summary><span class="file-detail-label"><span class="file-type">PDF</span><span class="file-name"><strong>release-notes.pdf</strong><small>12 min ago · 252 KB</small></span><span class="chevron" aria-hidden="true">›</span></span></summary><div class="sample"><strong>Release notes</strong><p>Example PDF preview.</p></div></details>
+    <details class="file"><summary><span class="file-detail-label"><span class="file-type">PNG</span><span class="file-name"><strong>terminal-layout.png</strong><small>26 min ago · 96 KB</small></span><span class="chevron" aria-hidden="true">›</span></span></summary><div class="sample"><strong>Terminal layout</strong><p>Example image preview.</p></div></details>
+  </aside>
+  <footer><span>tmux Browser / Workspace concept</span><span>Sample data · No connection to the host</span></footer>
+</div>
+</body>
+</html>
