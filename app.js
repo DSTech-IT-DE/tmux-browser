@@ -4,7 +4,7 @@ const placeholder = document.querySelector('#placeholder');
 const selection = document.querySelector('#selection');
 const reconnect = document.querySelector('#reconnect');
 const status = document.querySelector('#status');
-const imageFile = document.querySelector('#image-file');
+const uploadFileInput = document.querySelector('#upload-file');
 const uploadStatus = document.querySelector('#upload-status');
 const uploadResults = document.querySelector('#upload-results');
 const dropOverlay = document.querySelector('#drop-overlay');
@@ -14,9 +14,16 @@ const deleteDialog = document.querySelector('#delete-dialog');
 const previewDialog = document.querySelector('#preview-dialog');
 const previewImage = document.querySelector('#preview-image');
 const previewError = document.querySelector('#preview-error');
+const previewLoading = document.querySelector('#preview-loading');
+const previewText = document.querySelector('#preview-text');
+const previewPdf = document.querySelector('#preview-pdf');
+const previewPdfLink = document.querySelector('#preview-pdf-link');
 const emptyHistory = document.querySelector('#empty-history');
 const scratchpadKey = 'tmux-browser-scratchpad';
 const scratchpadTtl = 24 * 60 * 60 * 1000;
+const imageExtensions = new Set(['png', 'jpg', 'webp', 'gif']);
+const fileExtensions = new Set([...imageExtensions, 'pdf', 'md', 'txt', 'csv', 'tsv', 'log', 'json', 'yaml', 'yml']);
+let previewRequest;
 let uploadQueue = Promise.resolve();
 let active = null;
 let previous = '';
@@ -204,7 +211,7 @@ bindSessionForm(deleteDialog, document.querySelector('#confirm-delete'), documen
 
 reconnect.addEventListener('click', () => { if (active) openWindow(active); });
 
-function queueImages(files, destination = null) {
+function queueFiles(files, destination = null) {
   const selectedFiles = Array.from(files);
   if (!selectedFiles.length) return;
   uploadQueue = uploadQueue.then(async () => {
@@ -212,7 +219,7 @@ function queueImages(files, destination = null) {
     let failure = '';
     for (const file of selectedFiles) {
       try {
-        uploaded.push(await uploadImage(file));
+        uploaded.push(await uploadFile(file));
       } catch (error) {
         failure = error.message || 'Upload failed.';
       }
@@ -221,10 +228,10 @@ function queueImages(files, destination = null) {
       for (const entry of uploaded) addScratchpadEntry(entry);
       saveScratchpad();
       if (destination && pastePaths(destination, uploaded)) {
-        uploadStatus.textContent = 'Image path pasted. Check your input before sending.';
+        uploadStatus.textContent = 'File paths pasted. Check your input before sending.';
       } else {
         uploadStatus.textContent = destination
-          ? 'The terminal is not ready. The image path is in the Scratchpad.'
+          ? 'The terminal is not ready. The file paths are in the Scratchpad.'
           : 'Saved to the Scratchpad. You can copy the path later.';
       }
     }
@@ -232,20 +239,75 @@ function queueImages(files, destination = null) {
   });
 }
 
-async function uploadImage(file) {
-  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Images must be between 1 byte and 10 MiB.');
-  const name = file.name || 'Image';
+async function uploadFile(file) {
+  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Files must be between 1 byte and 10 MiB.');
+  const name = file.name;
+  const suffix = name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+  const extension = suffix === 'jpeg' ? 'jpg' : suffix;
+  if (!fileExtensions.has(extension)) throw new Error(`Unsupported file type: ${name}`);
   uploadStatus.textContent = `Uploading ${name}…`;
-  const response = await fetch('/api/images', {
-    method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file,
+  const response = await fetch('/api/files', {
+    method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-File-Extension': extension}, body: file,
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok || !validImagePath(result.path)) throw new Error(result.error || 'Upload failed.');
+  if (!response.ok || !validFilePath(result.path)) throw new Error(result.error || 'Upload failed.');
   return {name, path: result.path, expires: Date.now() + scratchpadTtl};
 }
 
-function validImagePath(path) {
-  return typeof path === 'string' && /^\/opt\/tmux-browser\/scratchpad\/[a-f0-9]{32}\.(png|jpg|webp|gif)$/.test(path);
+function validFilePath(path) {
+  if (typeof path !== 'string') return false;
+  const match = /^\/opt\/tmux-browser\/scratchpad\/[a-f0-9]{32}\.([a-z]+)$/.exec(path);
+  return match && fileExtensions.has(match[1]);
+}
+
+function resetPreview() {
+  previewRequest?.abort();
+  previewImage.removeAttribute('src');
+  previewPdf.removeAttribute('src');
+  previewPdfLink.removeAttribute('href');
+  previewText.textContent = '';
+  for (const element of [previewImage, previewPdf, previewPdfLink, previewText, previewError, previewLoading]) {
+    element.hidden = true;
+  }
+}
+
+async function openPreview(entry) {
+  resetPreview();
+  const request = new AbortController();
+  previewRequest = request;
+  const name = entry.path.split('/').pop();
+  const extension = name.split('.').pop();
+  const url = `/api/files/${name}`;
+  document.querySelector('#preview-title').textContent = entry.name;
+  previewImage.alt = entry.name;
+  previewLoading.hidden = false;
+  previewDialog.showModal();
+  try {
+    if (imageExtensions.has(extension)) {
+      previewImage.src = url;
+      return;
+    }
+    if (extension === 'pdf') {
+      const response = await fetch(url, {method: 'HEAD', signal: request.signal});
+      if (!response.ok || request.signal.aborted) throw new Error();
+      previewPdf.src = url;
+      previewPdf.hidden = false;
+      previewPdfLink.href = url;
+      previewPdfLink.hidden = false;
+    } else {
+      const response = await fetch(url, {signal: request.signal});
+      if (!response.ok) throw new Error();
+      const text = await response.text();
+      if (request.signal.aborted) return;
+      const limit = 200000;
+      previewText.textContent = text.length > limit ? `${text.slice(0, limit)}\n\n[Preview truncated]` : text;
+      previewText.hidden = false;
+    }
+  } catch {
+    if (!request.signal.aborted) previewError.hidden = false;
+  } finally {
+    if (!request.signal.aborted && !imageExtensions.has(extension)) previewLoading.hidden = true;
+  }
 }
 
 function pastePaths(destination, entries) {
@@ -272,14 +334,7 @@ function addScratchpadEntry(entry) {
   name.type = 'button';
   name.className = 'file-preview';
   name.textContent = entry.name;
-  name.addEventListener('click', () => {
-    document.querySelector('#preview-title').textContent = entry.name;
-    previewImage.alt = entry.name;
-    previewImage.hidden = true;
-    previewError.hidden = true;
-    previewDialog.showModal();
-    previewImage.src = `/api/images/${entry.path.split('/').pop()}`;
-  });
+  name.addEventListener('click', () => openPreview(entry));
   const time = document.createElement('time');
   const created = new Date(entry.expires - scratchpadTtl);
   time.dateTime = created.toISOString();
@@ -322,7 +377,7 @@ function restoreScratchpad() {
   try {
     const entries = JSON.parse(localStorage.getItem(scratchpadKey) || '[]');
     for (const entry of entries.reverse()) {
-      if (entry && typeof entry.name === 'string' && validImagePath(entry.path) && Number.isFinite(entry.expires)
+      if (entry && typeof entry.name === 'string' && validFilePath(entry.path) && Number.isFinite(entry.expires)
           && entry.expires > Date.now() && entry.expires <= Date.now() + scratchpadTtl) {
         addScratchpadEntry(entry);
       }
@@ -338,7 +393,7 @@ function enableDrop(target, destination = null) {
       if (!hasFiles(event)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
-      dropOverlay.textContent = destination ? 'Paste image path into terminal' : 'Save image to Scratchpad';
+      dropOverlay.textContent = destination ? 'Paste file paths into terminal' : 'Save files to Scratchpad';
       dropOverlay.hidden = false;
     }, true);
   }
@@ -350,22 +405,30 @@ function enableDrop(target, destination = null) {
     event.preventDefault();
     event.stopPropagation();
     dropOverlay.hidden = true;
-    queueImages(event.dataTransfer.files, destination);
+    queueFiles(event.dataTransfer.files, destination);
   }, true);
 }
 
-document.querySelector('#choose-image').addEventListener('click', () => imageFile.click());
-imageFile.addEventListener('change', () => {
-  queueImages(imageFile.files);
-  imageFile.value = '';
+document.querySelector('#choose-file').addEventListener('click', () => uploadFileInput.click());
+uploadFileInput.addEventListener('change', () => {
+  queueFiles(uploadFileInput.files);
+  uploadFileInput.value = '';
 });
 enableDrop(document);
 terminal.addEventListener('load', () => {
   if (terminal.contentDocument) enableDrop(terminal.contentDocument, terminal.contentDocument);
 });
 restoreScratchpad();
-previewImage.addEventListener('load', () => { previewImage.hidden = false; });
-previewImage.addEventListener('error', () => { if (previewDialog.open) previewError.hidden = false; });
-previewDialog.addEventListener('close', () => { previewImage.removeAttribute('src'); });
+previewImage.addEventListener('load', () => {
+  if (!previewDialog.open || !previewImage.hasAttribute('src')) return;
+  previewLoading.hidden = true;
+  previewImage.hidden = false;
+});
+previewImage.addEventListener('error', () => {
+  if (!previewDialog.open || !previewImage.hasAttribute('src')) return;
+  previewLoading.hidden = true;
+  previewError.hidden = false;
+});
+previewDialog.addEventListener('close', resetPreview);
 setInterval(saveScratchpad, 60000);
 loadWorkspace().catch(() => {}).finally(() => refresh());

@@ -13,6 +13,6 @@ docker run --rm --network none --entrypoint python3 tmux-browser-browser -m py_c
 git diff --check
 ```
 
-For terminal or session changes, verify attach, switching, creation, and the cancel and confirm paths for deletion using disposable sessions. For upload changes, verify terminal drops, sidebar uploads, previews, and expiry. Include browser and host versions when relevant.
+For terminal or session changes, verify attach, switching, creation, and the cancel and confirm paths for deletion using disposable sessions. For upload changes, verify terminal drops, sidebar uploads, image, text and PDF previews, unsupported file rejection, and expiry. Include browser and host versions when relevant.
 
 Never include credentials, private keys, local settings, Scratchpad files, or private terminal output. Report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md).

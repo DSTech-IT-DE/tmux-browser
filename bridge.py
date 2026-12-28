@@ -22,11 +22,14 @@ UPLOAD_LIMIT = 10 * 1024 * 1024
 SCRATCHPAD_LIMIT = 100 * 1024 * 1024
 UPLOAD_TTL = 24 * 60 * 60
 UPLOAD_LOCK = threading.Lock()
-UPLOAD_NAME = re.compile(r'[0-9a-f]{32}\.(?:png|jpg|webp|gif)')
 SESSION_ID = re.compile(r'\$[0-9]+')
 SESSION_NAME = re.compile(r'[\w-][\w -]{0,63}', re.ASCII)
 SESSION_LOCK = '/tmp/tmux-browser-session.lock'
 IMAGE_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', 'gif': 'image/gif'}
+TEXT_EXTENSIONS = ('md', 'txt', 'csv', 'tsv', 'log', 'json', 'yaml', 'yml')
+FILE_TYPES = {**IMAGE_TYPES, 'pdf': 'application/pdf',
+              **dict.fromkeys(TEXT_EXTENSIONS, 'text/plain; charset=utf-8')}
+UPLOAD_NAME = re.compile(r'[0-9a-f]{32}\.(' + '|'.join(FILE_TYPES) + ')')
 
 
 @lru_cache
@@ -87,6 +90,20 @@ def image_extension(data):
     return None
 
 
+def valid_file(data, extension):
+    if extension in IMAGE_TYPES:
+        return image_extension(data) == extension
+    if extension == 'pdf':
+        return re.match(rb'%PDF-[12]\.[0-9][\r\n]', data) is not None and data.rstrip().endswith(b'%%EOF')
+    if extension in TEXT_EXTENSIONS:
+        try:
+            text = data.decode('utf-8')
+        except UnicodeDecodeError:
+            return False
+        return re.search(r'[\x00-\x08\x0b\x0e-\x1f]', text) is None
+    return False
+
+
 def tmux(*args):
     return subprocess.run([*TMUX, *args], capture_output=True, text=True,
                           errors='replace', timeout=3, check=True).stdout
@@ -137,7 +154,7 @@ class SidebarAPI(BaseHTTPRequestHandler):
         if self.path == '/api/sessions':
             self.change_session()
             return
-        if self.path != '/api/images':
+        if self.path not in ('/api/files', '/api/images'):
             self.send_error(404)
             return
         if self.headers.get('Origin') != settings()['origin'] or self.headers.get('Content-Type') != 'application/octet-stream':
@@ -148,24 +165,24 @@ class SidebarAPI(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
         if not 0 < length <= UPLOAD_LIMIT:
-            self.reply(413, {'error': 'Images must be no larger than 10 MiB.'})
+            self.reply(413, {'error': 'Files must be between 1 byte and 10 MiB.'})
             return
         self.connection.settimeout(10)
         try:
             data = self.rfile.read(length)
         except OSError:
             return
-        extension = image_extension(data) if len(data) == length else None
-        if extension is None:
-            self.reply(415, {'error': 'Upload a PNG, JPEG, WebP, or GIF image.'})
+        extension = image_extension(data) if self.path == '/api/images' else self.headers.get('X-File-Extension')
+        if len(data) != length or not valid_file(data, extension):
+            self.reply(415, {'error': 'Unsupported file or content. Use an image, PDF, or supported UTF-8 text file.'})
             return
         full = False
         try:
             with UPLOAD_LOCK:
                 full = prune_uploads() + length > SCRATCHPAD_LIMIT
                 if not full:
-                    image_id = uuid.uuid4().hex
-                    path = SCRATCHPAD / f'{image_id}.{extension}'
+                    file_id = uuid.uuid4().hex
+                    path = SCRATCHPAD / f'{file_id}.{extension}'
                     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                     try:
                         with os.fdopen(fd, 'wb') as output:
@@ -174,12 +191,12 @@ class SidebarAPI(BaseHTTPRequestHandler):
                         path.unlink(missing_ok=True)
                         raise
         except OSError:
-            self.reply(503, {'error': 'The image could not be saved.'})
+            self.reply(503, {'error': 'The file could not be saved.'})
             return
         if full:
             self.reply(507, {'error': 'The Scratchpad is full.'})
             return
-        self.reply(201, {'id': image_id, 'path': str(path)})
+        self.reply(201, {'id': file_id, 'path': str(path)})
 
     def change_session(self):
         config = settings()
@@ -260,8 +277,8 @@ class SidebarAPI(BaseHTTPRequestHandler):
             config = settings()
             self.reply(200, {key: config[key] for key in ('root', 'directories', 'delete')})
             return
-        if self.path.startswith('/api/images/'):
-            self.preview_image(self.path.removeprefix('/api/images/'))
+        if self.path.startswith(('/api/files/', '/api/images/')):
+            self.preview_file(self.path.split('/', 3)[-1])
             return
         if self.path != '/api/windows':
             self.send_error(404)
@@ -284,30 +301,39 @@ class SidebarAPI(BaseHTTPRequestHandler):
         except (subprocess.SubprocessError, OSError):
             self.reply(503, {'error': 'The tmux server is unavailable.'})
 
-    def preview_image(self, name):
-        if not UPLOAD_NAME.fullmatch(name):
+    def do_HEAD(self):
+        if self.path.startswith('/api/files/'):
+            self.preview_file(self.path.split('/', 3)[-1])
+            return
+        self.send_error(404)
+
+    def preview_file(self, name):
+        match = UPLOAD_NAME.fullmatch(name)
+        if not match:
             self.send_error(404)
             return
+        extension = match[1]
         try:
-            with UPLOAD_LOCK, os.fdopen(os.open(SCRATCHPAD / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as image:
-                info = os.fstat(image.fileno())
+            with UPLOAD_LOCK, os.fdopen(os.open(SCRATCHPAD / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as upload:
+                info = os.fstat(upload.fileno())
                 if (not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= UPLOAD_LIMIT
                         or info.st_mtime <= time.time() - UPLOAD_TTL):
                     raise ValueError()
-                data = image.read(UPLOAD_LIMIT + 1)
-                extension = name.rsplit('.', 1)[1]
-                if len(data) != info.st_size or image_extension(data) != extension:
+                data = upload.read(UPLOAD_LIMIT + 1)
+                if len(data) != info.st_size or not valid_file(data, extension):
                     raise ValueError()
         except (OSError, ValueError):
             self.send_error(404)
             return
         self.send_response(200)
-        self.send_header('Content-Type', IMAGE_TYPES[extension])
+        self.send_header('Content-Type', FILE_TYPES[extension])
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
-        self.send_header('Content-Security-Policy', "default-src 'none'; sandbox")
+        self.send_header('Content-Disposition', f'inline; filename="{name}"')
+        self.send_header('Content-Security-Policy', "default-src 'none'" + ('' if extension == 'pdf' else '; sandbox'))
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != 'HEAD':
+            self.wfile.write(data)
 
     def reply(self, status, result):
         payload = json.dumps(result).encode()

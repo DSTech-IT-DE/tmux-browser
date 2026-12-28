@@ -47,5 +47,9 @@ dialog input { width: 100%; margin-top: 0.25rem; padding: 0.45rem; font: inherit
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 #preview-dialog { width: fit-content; max-width: min(65rem, calc(100% - 2rem)); overflow-wrap: anywhere; }
 #preview-image { display: block; max-width: 100%; max-height: 70dvh; margin: auto; object-fit: contain; }
+#preview-text, #preview-pdf { width: min(55rem, 83vw); max-width: 100%; }
+#preview-text { max-height: 65dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #101214; padding: 0.8rem; }
+#preview-pdf { height: 65dvh; background: #101214; }
+#preview-pdf-link { display: inline-block; margin-top: 0.5rem; color: #9bedda; }
 #drop-overlay { position: fixed; inset: 0; display: grid; place-items: center; border: 3px dashed #83d7c2; color: #fff; background: #1a3e38db; font-size: 1.5rem; pointer-events: none; }
 @media (max-width: 640px) { body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } aside { max-height: 28dvh; border-right: 0; border-bottom: 1px solid #30373d; } }

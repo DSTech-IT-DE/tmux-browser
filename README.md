@@ -8,8 +8,9 @@ Manage existing tmux sessions on a Linux host from your browser. Switch between 
 
 - Browse sessions and windows in a sidebar. Switching windows does not stop running processes.
 - Create sessions in approved directories and optionally delete sessions after confirmation.
-- Drop an image onto the terminal to paste its path without pressing Enter. Drop it onto the sidebar to save it for later.
-- Preview images and copy their paths from File History. The list is stored in the current browser. Images expire after about 24 hours. PNG, JPEG, WebP, and GIF are supported, up to 10 MiB each.
+- Drop files onto the terminal to paste their paths without pressing Enter. Drop them onto the sidebar to save them for later.
+- Preview files and copy their paths from File History. The list is stored in the current browser. Files expire after about 24 hours and can be up to 10 MiB each.
+- Supported formats: PNG, JPEG, WebP, GIF, PDF, and UTF-8 Markdown, TXT, CSV, TSV, LOG, JSON, and YAML. Text previews show source rather than rendering markup. PDFs use the browser's PDF viewer, with an option to open them in a new tab.
 
 ## Quick start
 
@@ -38,7 +39,7 @@ The defaults bind to loopback. For LAN or VPN access, set `BROWSER_BIND_IP` and 
 | `blockedPaths` | Relative directories denied by the picker and API, including their descendants. Denials override allowed paths. |
 | `allowSessionDeletion` | Enables session deletion in both the sidebar and API. Off in the sample settings. |
 
-The picker reads the configured directory list, not the host filesystem. Use paths that exist on the host and restart the browser service after changing settings. Only temporary Scratchpad images are available through the authenticated preview endpoint; it does not serve arbitrary host files.
+The picker reads the configured directory list, not the host filesystem. Use paths that exist on the host and restart the browser service after changing settings. Only supported, temporary Scratchpad files are available through the authenticated preview endpoint; it does not serve arbitrary host files.
 
 ## Operations
 
