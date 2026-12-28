@@ -73,4 +73,4 @@ When a browser and SSH client share a tmux window, they share its dimensions. Wi
 
 ## Contributing and license
 
-See [Contributing](CONTRIBUTING.md) and the [security policy](SECURITY.md). This project is licensed under the [MIT License](LICENSE).
+See [Contributing](CONTRIBUTING.md) and the [security policy](SECURITY.md). This project uses the [MIT + No Claude License (MITNC-1.0)](LICENSE). It is an MIT-based license with additional exclusions, not the standard MIT License.
