@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tmux Browser</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside aria-label="tmux sessions">
+    <h1>tmux <span>Browser</span></h1>
+    <div class="host" id="host"></div>
+    <p id="status" role="status">Loading sessions…</p>
+    <button id="create-session" type="button">New session</button>
+    <p id="session-status" role="status" hidden></p>
+    <section class="scratchpad" aria-label="Scratchpad">
+      <h2>File History</h2>
+      <button id="choose-image" type="button">Upload image</button>
+      <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+      <p id="upload-status" role="status">Drop here to save. Drop into the terminal to paste the path.</p>
+      <div id="upload-results"></div>
+      <p id="empty-history">No images yet</p>
+    </section>
+    <nav id="windows" aria-label="Sessions and windows"></nav>
+  </aside>
+  <main>
+    <header><strong id="selection">No window open</strong><button id="reconnect" hidden>Reconnect</button></header>
+    <div id="placeholder">Select a window in the sidebar.</div>
+    <iframe id="terminal" title="tmux terminal" hidden></iframe>
+  </main>
+  <dialog id="session-dialog" aria-labelledby="session-title">
+    <form id="session-form">
+      <h2 id="session-title">New session</h2>
+      <label for="session-name">Name</label>
+      <input id="session-name" required maxlength="64" pattern="[A-Za-z0-9_\-][A-Za-z0-9_ \-]{0,63}" autocomplete="off" autofocus>
+      <p>Starting directory</p>
+      <div class="folder-location"><button id="folder-up" type="button">Up</button><code id="current-folder"></code></div>
+      <div id="folders" aria-label="Subdirectories"></div>
+      <p id="create-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button><button id="save-session">Create session</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form id="delete-form">
+      <h2 id="delete-title">Delete this session?</h2>
+      <p id="delete-warning"></p>
+      <p id="delete-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close autofocus>Cancel</button><button id="confirm-delete" class="danger">Delete session</button></div>
+    </form>
+  </dialog>
+  <dialog id="preview-dialog" aria-labelledby="preview-title">
+    <h2 id="preview-title">Image preview</h2>
+    <p id="preview-error" role="status" hidden>This preview is no longer available.</p>
+    <img id="preview-image" alt="" hidden>
+    <div class="dialog-actions"><button type="button" data-close>Close</button></div>
+  </dialog>
+  <div id="drop-overlay" aria-hidden="true" hidden>Drop image here</div>
+</body>
+</html>

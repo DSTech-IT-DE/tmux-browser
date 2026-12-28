@@ -1,0 +1,10 @@
+/settings.json
+/.env
+/tls/
+/scratchpad/
+__pycache__/
+*.cred
+*.creds
+*.key
+/CLAUDE.md
+/.claude/

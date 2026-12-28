@@ -1,0 +1,19 @@
+services:
+  browser:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - '${BROWSER_BIND_IP:-127.0.0.1}:${BROWSER_PORT:-64000}:8443'
+    volumes:
+      - /tmp/tmux-0:/tmp/tmux-0:ro
+      - ./tls/server.pem:/etc/browser/server.pem:ro
+      - ./tls/server.key:/etc/browser/server.key:ro
+      - ./tls/users.cred:/etc/browser/users.cred:ro
+      - ./scratchpad:/opt/tmux-browser/scratchpad:rw
+      - type: bind
+        source: ./settings.json
+        target: /etc/browser/settings.json
+        read_only: true
+        bind:
+          create_host_path: false
